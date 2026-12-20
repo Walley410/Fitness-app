@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { addDays, fmt, fmtLong, today } from '../dates'
-import { blockWeek, buildLogFromPlan, findLogFor, phaseOf, plannedByDate, uid, weekLabel, type PlannedSession } from '../program'
-import { useList, useStore } from '../store'
+import { blockWeek, buildLogFromPlan, estimateMinutes, findLogFor, phaseOf, plannedByDate, uid, weekLabel, type PlannedSession } from '../program'
+import { useExerciseMap, useList, useStore } from '../store'
 import { getUnit } from '../ui'
 
 export default function TodayPage() {
@@ -18,6 +18,7 @@ export default function TodayPage() {
   const activeBlock = blocks.find((b) => blockWeek(b, t) != null)
   const week = activeBlock ? blockWeek(activeBlock, t)! : null
   const unit = getUnit()
+  const exMap = useExerciseMap()
 
   const upcoming: PlannedSession[] = []
   for (let i = 1; i <= 7; i++) upcoming.push(...(planned.get(addDays(t, i)) ?? []))
@@ -76,7 +77,8 @@ export default function TodayPage() {
               <h3>{s.day.name}</h3>
               <span className="muted small">{s.block.name}</span>
             </div>
-            <div className="muted small">{s.day.exercises.length} exercises · {weekLabel(s.week)}</div>
+            <div className="muted small">{weekLabel(s.week)} · ~{estimateMinutes(s.day, s.week, exMap)} min{s.day.cardio ? ' + 20 cardio' : ''}{s.day.cooldown ? ' + 10 stretch' : ''}</div>
+            {s.day.description && <div className="small" style={{ marginTop: 6 }}>{s.day.description}</div>}
             <button className={`btn-block mt ${log?.completedAt ? '' : 'btn-primary'}`} onClick={() => start(s)}>
               {log?.completedAt ? 'View workout ✓' : log ? 'Continue workout' : 'Start workout'}
             </button>

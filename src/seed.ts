@@ -52,6 +52,25 @@ const list: [string, string, string, ExerciseKind][] = [
   ['hanging-leg-raise', 'Hanging Leg Raise', 'Core', A],
   ['cable-crunch', 'Cable Crunch', 'Core', A],
   ['plank', 'Plank', 'Core', A],
+  ['dead-bug', 'Dead Bug', 'Core', A],
+  ['bird-dog', 'Bird Dog', 'Core', A],
+  ['pallof-press', 'Pallof Press', 'Core', A],
+  ['hollow-hold', 'Hollow Body Hold', 'Core', A],
+  ['side-plank', 'Side Plank', 'Core', A],
+  ['mcgill-curl-up', 'McGill Curl-Up', 'Core', A],
+  ['stomach-vacuum', 'Stomach Vacuum', 'Core', A],
+  ['ab-wheel', 'Ab Wheel Rollout', 'Core', A],
+  ['russian-twist', 'Russian Twist', 'Core', A],
+  ['bicycle-crunch', 'Bicycle Crunch', 'Core', A],
+  ['goblet-squat', 'Goblet Squat', 'Quads', C],
+  ['box-jump', 'Box Jump', 'Power', A],
+  ['broad-jump', 'Broad Jump', 'Power', A],
+  ['med-ball-slam', 'Med Ball Slam', 'Power', A],
+  ['plyo-push-up', 'Plyometric Push-Up', 'Power', A],
+  ['kb-swing', 'Kettlebell Swing', 'Power', A],
+  ['farmer-carry', "Farmer's Carry", 'Full Body', A],
+  ['barbell-complex', 'Barbell Complex (Deadlift, Row, Hang Clean, Front Squat, Press)', 'Full Body', C],
+  ['db-complex', 'Dumbbell Complex (RDL, Row, Clean, Thruster)', 'Full Body', C],
 ]
 
 export const SEED_EXERCISES: Exercise[] = list.map(([id, name, muscle, kind]) => ({
@@ -61,7 +80,7 @@ export const SEED_EXERCISES: Exercise[] = list.map(([id, name, muscle, kind]) =>
   kind,
 }))
 
-export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Biceps', 'Triceps', 'Calves', 'Core', 'Full Body', 'Cardio']
+export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Quads', 'Hamstrings', 'Glutes', 'Biceps', 'Triceps', 'Calves', 'Core', 'Power', 'Full Body', 'Cardio']
 
 /** Phase 2 swaps the generator applies so the second 4 weeks feel fresh. */
 export const PHASE2_VARIATIONS: Record<string, string> = {

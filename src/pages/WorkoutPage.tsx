@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fmt } from '../dates'
-import { lastPerformance, setsSummary, uid, weekLabel } from '../program'
+import { groupLabels, lastPerformance, setsSummary, uid, weekLabel } from '../program'
 import { useExerciseMap, useItem, useList, useStore } from '../store'
 import type { LoggedSet, WorkoutLog } from '../types'
 import { ExerciseSelect, getUnit, VideoButton } from '../ui'
@@ -34,6 +34,7 @@ export default function WorkoutPage() {
       if (patch.done && set.weight == null && si > 0) set.weight = l.entries[ei].sets[si - 1].weight
     })
 
+  const labels = groupLabels(log.entries.map((e) => ({ id: e.id, exerciseId: e.exerciseId, group: e.group, p1: { sets: 0, reps: '' }, p2: { sets: 0, reps: '' } })), exMap)
   const doneSets = log.entries.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0)
   const totalSets = log.entries.reduce((n, e) => n + e.sets.length, 0)
 
@@ -51,6 +52,10 @@ export default function WorkoutPage() {
         <input type="date" value={log.date} onChange={(e) => e.target.value && update((l) => (l.date = e.target.value))} style={{ width: 'auto', padding: '4px 8px', fontSize: 14 }} />
       </div>
 
+      {log.description && <p className="small" style={{ marginTop: 0 }}>{log.description}</p>}
+
+      {log.warmup && <StepCard title="Mobility warm-up" plan={log.warmup.plan} done={log.warmup.done} onToggle={() => update((l) => (l.warmup!.done = !l.warmup!.done))} />}
+
       <RestTimer />
 
       {log.entries.map((entry, ei) => {
@@ -59,6 +64,12 @@ export default function WorkoutPage() {
         const topReps = entry.target?.match(/×\s*([\d-–]+)/)?.[1]
         return (
           <div className="card" key={entry.id}>
+            {labels.get(entry.id) && (
+              <div className="tiny" style={{ color: 'var(--accent)', fontWeight: 600, marginBottom: 2 }}>
+                {labels.get(entry.id)!.label} · {labels.get(entry.id)!.kind === 'Core' ? 'Core circuit' : labels.get(entry.id)!.kind}
+                {labels.get(entry.id)!.label.endsWith('1') ? ' (go straight to the next move, rest after the round)' : ''}
+              </div>
+            )}
             <div className="row between">
               <h3 className="grow">{ex?.name ?? 'Unknown exercise'}</h3>
               <button className="icon-btn" onClick={() => confirm('Remove this exercise from the workout?') && update((l) => l.entries.splice(ei, 1))}>✕</button>
@@ -117,6 +128,11 @@ export default function WorkoutPage() {
           Add
         </button>
       </div>
+
+      {log.cardio && (
+        <StepCard title="20-min cardio finisher" plan={log.cardio.plan} done={log.cardio.done} onToggle={() => update((l) => (l.cardio!.done = !l.cardio!.done))} />
+      )}
+      {log.cooldown && <StepCard title="Cool-down and stretch" plan={log.cooldown.plan} done={log.cooldown.done} onToggle={() => update((l) => (l.cooldown!.done = !l.cooldown!.done))} />}
 
       <div className="field mt">
         <label>Notes</label>
@@ -187,6 +203,18 @@ function RestTimer() {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function StepCard({ title, plan, done, onToggle }: { title: string; plan: string; done: boolean; onToggle: () => void }) {
+  return (
+    <div className="card" style={done ? { borderColor: 'var(--accent-dim)' } : undefined}>
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>{title}</h3>
+        <button className={`check ${done ? 'on' : ''}`} onClick={onToggle}>✓</button>
+      </div>
+      <div className="small muted" style={{ marginTop: 6 }}>{plan.replace(/^(Mobility warm-up|Cool-down and stretch) \((5|10) min\): /, '')}</div>
     </div>
   )
 }

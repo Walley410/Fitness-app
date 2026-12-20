@@ -25,6 +25,8 @@ export interface PlanExercise {
   p2: Scheme
   /** Optional variation to use in phase 2 instead of exerciseId. */
   p2ExerciseId?: string
+  /** Same letter = done back to back (2 = superset, 3+ = circuit). */
+  group?: string
   notes?: string
 }
 
@@ -33,6 +35,13 @@ export interface PlanDay {
   name: string
   /** 0 = Monday ... 6 = Sunday */
   weekday: number
+  description?: string
+  /** 5-minute mobility warm-up (counted in the hour). */
+  warmup?: string
+  /** 20-minute cardio finisher. */
+  cardio?: string
+  /** 10-minute cool-down and stretch. */
+  cooldown?: string
   exercises: PlanExercise[]
 }
 
@@ -56,6 +65,7 @@ export interface LogEntry {
   id: string
   exerciseId: string
   target?: string
+  group?: string
   sets: LoggedSet[]
 }
 
@@ -67,6 +77,10 @@ export interface WorkoutLog {
   dayId?: string
   week?: number
   entries: LogEntry[]
+  description?: string
+  cardio?: { plan: string; done: boolean; notes?: string }
+  cooldown?: { plan: string; done: boolean }
+  warmup?: { plan: string; done: boolean }
   notes?: string
   completedAt?: number
 }

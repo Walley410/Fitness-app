@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { addDays, fmt, mondayOf, today, WEEKDAYS_LONG } from '../dates'
-import { BLOCK_WEEKS, blockToIcs, blockWeek, newPlanExercise, nextBlockFrom, phaseOf, uid, weekLabel } from '../program'
+import { BLOCK_WEEKS, blockToIcs, blockWeek, CARDIO, estimateMinutes, formatSummary, groupLabels, newPlanExercise, nextBlockFrom, phaseOf, uid, weekLabel } from '../program'
 import { useExerciseMap, useItem, useList, useStore } from '../store'
 import type { Block, Exercise, PlanDay, PlanExercise } from '../types'
 import { ExerciseSelect } from '../ui'
@@ -54,16 +54,22 @@ export default function BlockEditor() {
         .sort((a, b) => a.weekday - b.weekday)
         .map((day) => {
           const open = openDay === day.id
+          const labels = groupLabels(day.exercises, exMap)
           return (
             <div className="card" key={day.id}>
               <button className="btn-block" style={{ background: 'transparent', padding: 0, justifyContent: 'space-between' }} onClick={() => setOpenDay(open ? null : day.id)}>
                 <span style={{ textAlign: 'left' }}>
                   <b>{day.name}</b>
-                  <div className="muted small">{WEEKDAYS_LONG[day.weekday]} · {day.exercises.length} exercises</div>
+                  <div className="muted small">{WEEKDAYS_LONG[day.weekday]} · ~{estimateMinutes(day, 1, exMap)} min{day.cardio ? ' + 20 min cardio' : ''}</div>
                 </span>
                 <span className="muted">{open ? '▾' : '▸'}</span>
               </button>
-              {!open && <div className="muted small mt">{day.exercises.map((e) => exMap.get(e.exerciseId)?.name ?? '?').join(', ')}</div>}
+              {!open && (
+                <div className="mt">
+                  {day.description && <div className="small">{day.description}</div>}
+                  <div className="muted tiny" style={{ marginTop: 4 }}>{formatSummary(day, 1, exMap)}</div>
+                </div>
+              )}
               {open && (
                 <div className="mt">
                   <div className="grid2">
@@ -80,6 +86,14 @@ export default function BlockEditor() {
                       </select>
                     </div>
                   </div>
+                  <div className="field">
+                    <label>Description</label>
+                    <textarea value={day.description ?? ''} onChange={(e) => updateDay(day.id, (d) => (d.description = e.target.value))} placeholder="What this workout is about" />
+                  </div>
+                  <div className="field">
+                    <label>Mobility warm-up (5 min, counted in the hour)</label>
+                    <textarea value={day.warmup ?? ''} onChange={(e) => updateDay(day.id, (d) => (d.warmup = e.target.value || undefined))} />
+                  </div>
                   {day.exercises.map((pe, idx) => (
                     <div key={pe.id} className="card tight" style={{ background: 'var(--card2)' }}>
                       <div className="row">
@@ -89,6 +103,14 @@ export default function BlockEditor() {
                         <button className="icon-btn" disabled={idx === 0} onClick={() => updateDay(day.id, (d) => d.exercises.splice(idx - 1, 0, d.exercises.splice(idx, 1)[0]))}>↑</button>
                         <button className="icon-btn" disabled={idx === day.exercises.length - 1} onClick={() => updateDay(day.id, (d) => d.exercises.splice(idx + 1, 0, d.exercises.splice(idx, 1)[0]))}>↓</button>
                         <button className="icon-btn" onClick={() => updateDay(day.id, (d) => d.exercises.splice(idx, 1))}>✕</button>
+                      </div>
+                      <div className="row mt small">
+                        <span className="muted">Group</span>
+                        <select value={pe.group ?? ''} onChange={(e) => updateEx(day.id, pe.id, (x) => (x.group = e.target.value || undefined))} style={{ width: 'auto', padding: '6px 10px' }}>
+                          <option value="">Straight sets</option>
+                          {['A', 'B', 'C', 'D', 'E'].map((g) => <option key={g} value={g}>Group {g}</option>)}
+                        </select>
+                        {labels.get(pe.id) && <span className="chip on">{labels.get(pe.id)!.label} · {labels.get(pe.id)!.kind}</span>}
                       </div>
                       <div className="grid2 mt">
                         <SchemeInput label="Phase 1 (wk 1–4)" sets={pe.p1.sets} reps={pe.p1.reps} onChange={(sets, reps) => updateEx(day.id, pe.id, (x) => (x.p1 = { sets, reps }))} />
@@ -101,6 +123,18 @@ export default function BlockEditor() {
                     </div>
                   ))}
                   <AddExercise exercises={exercises} onAdd={(exId) => updateDay(day.id, (d) => d.exercises.push(newPlanExercise(exMap.get(exId)!)))} />
+                  <div className="muted tiny mt">Give exercises the same group letter to do them back to back: 2 = superset, 3+ = circuit, heavy lift + jump/throw = contrast pair.</div>
+                  <div className="field mt">
+                    <div className="row between">
+                      <label>20-min cardio finisher (extra, not in the hour)</label>
+                      <button className="btn-ghost btn-sm" onClick={() => updateDay(day.id, (d) => (d.cardio = CARDIO[(CARDIO.indexOf(d.cardio ?? '') + 1) % CARDIO.length]))}>Shuffle</button>
+                    </div>
+                    <textarea value={day.cardio ?? ''} onChange={(e) => updateDay(day.id, (d) => (d.cardio = e.target.value || undefined))} placeholder="Leave empty for no cardio" />
+                  </div>
+                  <div className="field">
+                    <label>10-min cool-down and stretch (extra)</label>
+                    <textarea value={day.cooldown ?? ''} onChange={(e) => updateDay(day.id, (d) => (d.cooldown = e.target.value || undefined))} />
+                  </div>
                   <button className="btn-danger btn-block mt" onClick={() => confirm(`Remove ${day.name}?`) && update((b) => (b.days = b.days.filter((d) => d.id !== day.id)))}>
                     Remove this day
                   </button>

@@ -64,16 +64,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const all = await idb.all<Row>('records')
       const map: Record<string, Row> = {}
       for (const r of all) map[r.key] = r
-      if (!(await idb.get('meta', 'seeded'))) {
-        const seeds: Row[] = []
-        for (const ex of SEED_EXERCISES) {
-          const key = rowKey('exercise', ex.id)
-          // updatedAt 0: built-in defaults never overwrite your edits from another device.
-          if (!map[key]) seeds.push((map[key] = { key, kind: 'exercise', id: ex.id, data: ex, updatedAt: 0, deleted: false, dirty: false }))
-        }
-        await idb.putMany('records', seeds)
-        await idb.put('meta', true, 'seeded')
+      // Add any built-in exercises this phone doesn't have yet (new ones ship with app updates).
+      // Ones you deleted keep their deleted marker, so they don't come back.
+      const seeds: Row[] = []
+      for (const ex of SEED_EXERCISES) {
+        const key = rowKey('exercise', ex.id)
+        // updatedAt 0: built-in defaults never overwrite your edits from another device.
+        if (!map[key]) seeds.push((map[key] = { key, kind: 'exercise', id: ex.id, data: ex, updatedAt: 0, deleted: false, dirty: false }))
       }
+      if (seeds.length) await idb.putMany('records', seeds)
       commit(map)
       setReady(true)
     })()
