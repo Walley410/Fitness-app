@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useCloud } from './cloud'
+import { useStore } from './store'
 import { idb } from './db'
 import { fmt } from './dates'
 import type { Exercise, Photo } from './types'
@@ -22,15 +23,93 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 
 export function videoLink(ex: Exercise): { href: string; label: string } {
   if (ex.videoUrl) return { href: ex.videoUrl, label: 'Watch video' }
-  return { href: `https://www.youtube.com/results?search_query=${encodeURIComponent(ex.name + ' form tutorial')}`, label: 'Find video' }
+  return { href: youtubeSearch(ex.name), label: 'Find video' }
+}
+
+export const youtubeSearch = (name: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(name + ' form tutorial')}`
+
+/** Turns a YouTube or Vimeo link into an embeddable player URL, else null. */
+export function embedUrl(url: string | undefined): string | null {
+  if (!url) return null
+  try {
+    const u = new URL(url.trim())
+    const host = u.hostname.replace(/^www\.|^m\./, '')
+    let id: string | null = null
+    if (host === 'youtu.be') id = u.pathname.slice(1)
+    else if (host.endsWith('youtube.com')) id = u.searchParams.get('v') ?? u.pathname.match(/\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ?? null
+    if (id) {
+      const t = u.searchParams.get('t') ?? u.searchParams.get('start')
+      const start = t ? `&start=${parseInt(t, 10) || 0}` : ''
+      return `https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0${start}`
+    }
+    if (host === 'vimeo.com') {
+      const vid = u.pathname.match(/\/(\d+)/)?.[1]
+      if (vid) return `https://player.vimeo.com/video/${vid}?playsinline=1`
+    }
+  } catch {
+    /* not a URL */
+  }
+  return null
 }
 
 export function VideoButton({ ex }: { ex: Exercise }) {
-  const v = videoLink(ex)
+  const [open, setOpen] = useState(false)
   return (
-    <a className={`chip ${ex.videoUrl ? 'on' : ''}`} href={v.href} target="_blank" rel="noreferrer">
-      ▶ {v.label}
-    </a>
+    <>
+      <button className={`chip ${ex.videoUrl ? 'on' : ''}`} style={{ border: 'none', cursor: 'pointer' }} onClick={() => setOpen(true)}>
+        ▶ {ex.videoUrl ? 'Watch video' : 'Add video'}
+      </button>
+      {open && <VideoSheet ex={ex} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** Plays the exercise's demo inside the app, or lets you attach one. */
+export function VideoSheet({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
+  const { save } = useStore()
+  const [link, setLink] = useState('')
+  const embed = embedUrl(ex.videoUrl)
+  return (
+    <Sheet title={ex.name} onClose={onClose}>
+      {embed ? (
+        <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+          <iframe
+            src={embed}
+            title={ex.name}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+          />
+        </div>
+      ) : ex.videoUrl ? (
+        <a className="btn btn-primary btn-block" href={ex.videoUrl} target="_blank" rel="noreferrer">
+          Open video
+        </a>
+      ) : (
+        <p className="muted small" style={{ marginTop: 0 }}>No demo video yet. Paste a link from YouTube, Instagram, Vimeo or your own library and it plays here from now on.</p>
+      )}
+      {ex.notes && <p className="small">{ex.notes}</p>}
+      <div className="field mt">
+        <label>{ex.videoUrl ? 'Replace video link' : 'Video link'}</label>
+        <div className="row">
+          <input className="grow" type="url" inputMode="url" placeholder="https://…" value={link} onChange={(e) => setLink(e.target.value)} />
+          <button
+            className="btn-primary"
+            disabled={!link.trim()}
+            onClick={() => {
+              save('exercise', { ...ex, videoUrl: link.trim() })
+              setLink('')
+            }}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+      <a className="btn btn-block" href={youtubeSearch(ex.name)} target="_blank" rel="noreferrer">
+        Search YouTube for a demo
+      </a>
+      <div className="muted tiny mt">Tip: on YouTube tap Share, then Copy link, and paste it above.</div>
+    </Sheet>
   )
 }
 

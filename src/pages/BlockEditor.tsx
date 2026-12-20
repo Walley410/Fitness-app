@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { addDays, fmt, mondayOf, today, WEEKDAYS_LONG } from '../dates'
-import { BLOCK_WEEKS, blockWeek, newPlanExercise, nextBlockFrom, phaseOf, uid, weekLabel } from '../program'
+import { BLOCK_WEEKS, blockToIcs, blockWeek, newPlanExercise, nextBlockFrom, phaseOf, uid, weekLabel } from '../program'
 import { useExerciseMap, useItem, useList, useStore } from '../store'
 import type { Block, Exercise, PlanDay, PlanExercise } from '../types'
 import { ExerciseSelect } from '../ui'
@@ -122,6 +122,8 @@ export default function BlockEditor() {
         + Add a training day
       </button>
 
+      <CalendarExport block={block} />
+
       <h2>Block actions</h2>
       <button
         className="btn-block"
@@ -171,5 +173,49 @@ function AddExercise({ exercises, onAdd }: { exercises: Exercise[]; onAdd: (id: 
         Add
       </button>
     </div>
+  )
+}
+
+function CalendarExport({ block }: { block: Block }) {
+  const exMap = useExerciseMap()
+  const [start, setStart] = useState(localStorage.getItem('cal-start') || '06:00')
+  const [end, setEnd] = useState(localStorage.getItem('cal-end') || '08:30')
+  const [alert, setAlert] = useState(Number(localStorage.getItem('cal-alert') ?? 0))
+  const download = () => {
+    localStorage.setItem('cal-start', start)
+    localStorage.setItem('cal-end', end)
+    localStorage.setItem('cal-alert', String(alert))
+    const appUrl = location.href.split('#')[0] + '#/'
+    const ics = blockToIcs(block, exMap, { start, end, alertMinutes: alert, appUrl })
+    const blob = new Blob([ics], { type: 'text/calendar' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${block.name.replace(/[^a-z0-9]+/gi, '-')}.ics`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+  }
+  return (
+    <>
+      <h2>Add to my calendar</h2>
+      <div className="card">
+        <p className="muted small" style={{ marginTop: 0 }}>Puts every workout in this block on your iPhone calendar, with a reminder that links back to the app.</p>
+        <div className="grid3">
+          <div><label>Start</label><input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+          <div><label>End</label><input type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+          <div>
+            <label>Reminder</label>
+            <select value={alert} onChange={(e) => setAlert(Number(e.target.value))}>
+              <option value={0}>At start</option>
+              <option value={15}>15 min before</option>
+              <option value={30}>30 min before</option>
+              <option value={60}>1 hour before</option>
+            </select>
+          </div>
+        </div>
+        <button className="btn-primary btn-block mt" onClick={download}>Add {block.days.length * BLOCK_WEEKS} workouts to Calendar</button>
+        <div className="muted tiny mt">On iPhone, tap Add All when the calendar sheet opens. If you change the plan later, delete the old events and add them again.</div>
+      </div>
+    </>
   )
 }

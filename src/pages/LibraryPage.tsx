@@ -4,7 +4,7 @@ import { estimate1RM, setsSummary, uid } from '../program'
 import { MUSCLES } from '../seed'
 import { useList, useStore } from '../store'
 import type { Exercise } from '../types'
-import { Sheet, VideoButton } from '../ui'
+import { embedUrl, Sheet, youtubeSearch } from '../ui'
 
 export default function LibraryPage() {
   const exercises = useList('exercise')
@@ -91,9 +91,15 @@ function ExerciseSheet({ exercise, onClose }: { exercise: Exercise; onClose: () 
         <label>Instructional video link (YouTube, Instagram, Vimeo, anything)</label>
         <input type="url" inputMode="url" placeholder="https://…" value={ex.videoUrl ?? ''} onChange={(e) => setEx({ ...ex, videoUrl: e.target.value })} />
       </div>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <VideoButton ex={ex} />
-      </div>
+      {embedUrl(ex.videoUrl) ? (
+        <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: 12, overflow: 'hidden', background: '#000', marginBottom: 10 }}>
+          <iframe src={embedUrl(ex.videoUrl)!} title={ex.name} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} />
+        </div>
+      ) : (
+        <div className="row" style={{ marginBottom: 10 }}>
+          <a className="chip" href={ex.videoUrl || youtubeSearch(ex.name || 'exercise')} target="_blank" rel="noreferrer">▶ {ex.videoUrl ? 'Open link' : 'Search YouTube'}</a>
+        </div>
+      )}
       <div className="field">
         <label>Coaching cues / notes</label>
         <textarea value={ex.notes ?? ''} onChange={(e) => setEx({ ...ex, notes: e.target.value })} placeholder="Shown while you log this exercise" />

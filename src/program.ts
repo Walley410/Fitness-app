@@ -257,3 +257,39 @@ export function nextBlockFrom(block: Block): Block {
     days: block.days.map((d) => ({ ...d, id: uid(), exercises: d.exercises.map((e) => ({ ...e, id: uid() })) })),
   }
 }
+
+// ---------- calendar export ----------
+
+const icsEscape = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n')
+const icsDate = (date: string, time: string) => `${date.replace(/-/g, '')}T${time.replace(':', '')}00`
+
+/** An .ics file with every session of the block as a timed event (local time) plus a reminder. */
+export function blockToIcs(block: Block, exercises: Map<string, Exercise>, opts: { start: string; end: string; alertMinutes: number; appUrl: string }): string {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Block Trainer//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${icsEscape(block.name)}`]
+  for (const s of sessionsForBlock(block)) {
+    const list = s.day.exercises.map((pe) => {
+      const rx = prescription(pe, s.week)
+      return `${exercises.get(rx.exerciseId)?.name ?? 'Exercise'}: ${rx.sets} x ${rx.reps}`
+    })
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${block.id}-${s.day.id}-w${s.week}@block-trainer`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${icsDate(s.date, opts.start)}`,
+      `DTEND:${icsDate(s.date, opts.end)}`,
+      `SUMMARY:${icsEscape(`${s.day.name} workout${phaseOf(s.week) === 'deload' ? ' (deload)' : ''}`)}`,
+      `DESCRIPTION:${icsEscape(`${weekLabel(s.week)}\nOpen the app: ${opts.appUrl}\n\n${list.join('\n')}`)}`,
+      `URL:${opts.appUrl}`,
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${icsEscape(`${s.day.name} workout. Open Training to start.`)}`,
+      `TRIGGER:-PT${Math.max(0, opts.alertMinutes)}M`,
+      'END:VALARM',
+      'END:VEVENT',
+    )
+  }
+  lines.push('END:VCALENDAR')
+  // Fold long lines at 74 chars as the spec asks.
+  return lines.map((l) => (l.length <= 74 ? l : l.match(/.{1,73}/g)!.join('\r\n '))).join('\r\n') + '\r\n'
+}
